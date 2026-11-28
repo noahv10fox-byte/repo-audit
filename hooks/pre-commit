@@ -1,0 +1,25 @@
+#!/bin/sh
+# Repo security audit as a git pre-commit hook.
+#
+# Enable once per clone (from the repository root):
+#   git config core.hooksPath hooks
+#
+# Git then runs this file in place, so there is nothing to copy or chmod.
+# Skip it for a single commit with `git commit --no-verify`; the workflow
+# still audits the pull request and the pushed branch.
+#
+# The scan reads staged content from the git index, so a secret is blocked
+# before it is ever written to history.
+set -e
+
+repo=$(git rev-parse --show-toplevel)
+python=${PYTHON:-python3}
+command -v "$python" >/dev/null 2>&1 || python=python
+script=${REPO_AUDIT:-$repo/main.py}
+
+if [ ! -f "$script" ]; then
+  echo "repo-audit: $script not found (set REPO_AUDIT to its path)" >&2
+  exit 1
+fi
+
+exec "$python" "$script" --staged --fail-on high

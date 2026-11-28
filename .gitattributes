@@ -1,0 +1,4 @@
+# The pre-commit hook runs under sh. Without this, a Windows checkout with
+# core.autocrlf rewrites it with CRLF endings and the shebang line stops
+# working ("bad interpreter").
+hooks/pre-commit text eol=lf

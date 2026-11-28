@@ -1,0 +1,67 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Secrets and risky settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to commit SHAs so a moved tag cannot run new code
+      # with this repository's token. Keep the version comment for Dependabot.
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with:
+          python-version: "3.12"
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      # Reads this checkout's CODEOWNERS, so a pull request is validated with
+      # its own file (forks included) instead of the default branch's copy.
+      - name: CODEOWNERS owners exist and have access
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/check_codeowners.py .github/CODEOWNERS
+
+      # Adding baseline entries suppresses findings, so it needs a reviewer.
+      # Removing entries (the normal cleanup) passes; the label is applied by
+      # someone with write access. The salt is stable, so the comparison is
+      # semantic and does not care about JSON formatting.
+      - name: Baseline changes need review
+        if: >-
+          github.event_name == 'pull_request' &&
+          !contains(github.event.pull_request.labels.*.name, 'baseline-approved')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Passed through the environment: a branch name can contain $(...) and
+          # must never be interpolated into the script text.
+          base="origin/$BASE_REF"
+          if git cat-file -e "$base:.audit-baseline.json" 2>/dev/null; then
+            git show "$base:.audit-baseline.json" > "$RUNNER_TEMP/base-baseline.json"
+          else
+            echo '{}' > "$RUNNER_TEMP/base-baseline.json"
+          fi
+          python main.py . --baseline-compare "$RUNNER_TEMP/base-baseline.json"
+
+      # Uses <repo>/.audit-baseline.json automatically when it exists.
+      - name: Audit working tree
+        run: python main.py . --fail-on high
+
+      - name: Audit git history
+        if: github.event_name == 'push'
+        run: python main.py . --history --fail-on high

@@ -1,0 +1,12 @@
+# Owners for the files that can weaken or bypass the security audit.
+#
+# The owner must have write access to the repository. This file only takes
+# effect when the protected branch requires code owner reviews; see "Branch
+# protection" in README.md.
+
+/.audit-baseline.json    @noahv10fox-byte
+/.github/workflows/      @noahv10fox-byte
+/.github/CODEOWNERS      @noahv10fox-byte
+/main.py                 @noahv10fox-byte
+/hooks/pre-commit        @noahv10fox-byte
+/tools/                  @noahv10fox-byte

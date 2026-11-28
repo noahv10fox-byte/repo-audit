@@ -1,0 +1,19 @@
+# Keep the SHA-pinned actions in .github/workflows up to date.
+#
+# Dependabot understands `uses: owner/action@<sha>  # v4`: it rewrites both the
+# hash and the version comment, so the pin stays exact while the action moves
+# forward. The group produces a single pull request for routine updates, and
+# the limit keeps the queue short; anything merged still needs a review from
+# the owner in CODEOWNERS because the workflow files are covered there.
+version: 2
+
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
