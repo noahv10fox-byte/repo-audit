@@ -830,8 +830,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--write-baseline",
         type=Path,
+        nargs="?",
+        const=False,
         metavar="FILE",
-        help="Save the current findings as the accepted baseline and exit 0.",
+        help=(
+            "Save the current findings as the accepted baseline and exit 0 "
+            f"(default: <path>/{BASELINE_NAME})."
+        ),
     )
     parser.add_argument(
         "--baseline-compare",
@@ -849,9 +854,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.exit(2, f"Not a directory: {root}\n")
     root = root.resolve()
 
-    if args.write_baseline and (args.staged or args.history):
+    write_target: Path | None = None
+    if args.write_baseline is not None:
+        write_target = Path(args.write_baseline) if args.write_baseline else root / BASELINE_NAME
+    if write_target is not None and (args.staged or args.history):
         parser.exit(2, "--write-baseline only works on a working-tree scan\n")
-    if args.write_baseline and args.baseline_compare is not None:
+    if write_target is not None and args.baseline_compare is not None:
         parser.exit(2, "--write-baseline cannot be combined with --baseline-compare\n")
 
     if args.baseline_compare is not None:
@@ -888,13 +896,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        if args.write_baseline:
+        if write_target is not None:
             findings, _ = audit(root)
             try:
-                save_baseline(args.write_baseline, findings)
+                save_baseline(write_target, findings)
             except OSError as error:
                 parser.exit(2, f"Could not write baseline: {error}\n")
-            print(f"Wrote {len(findings)} accepted finding(s) to {args.write_baseline}")
+            print(f"Wrote {len(findings)} accepted finding(s) to {write_target}")
             return 0
         findings, stats = audit(root, history=args.history, staged=args.staged)
     except StagedError as error:

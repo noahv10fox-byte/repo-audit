@@ -331,6 +331,16 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(len(payload["findings"]), 1)
         self.assertEqual(payload["findings"][0]["line"], 2)
 
+    def test_write_baseline_defaults_to_the_repository_root(self) -> None:
+        key = "AKIA" + "R" * 16
+        with tempfile.TemporaryDirectory() as directory:
+            write(directory, "src/app.py", f'aws = "{key}"\n')
+            result = self.run_script(directory, "--write-baseline")
+            baseline = Path(directory) / ".audit-baseline.json"
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(baseline.is_file(), "writes <path>/.audit-baseline.json")
+            self.assertEqual(len(json.loads(baseline.read_text(encoding="utf-8"))["entries"]), 1)
+
     def test_baseline_salt_and_digest_are_random(self) -> None:
         key = "AKIA" + "W" * 16
         with tempfile.TemporaryDirectory() as directory:
